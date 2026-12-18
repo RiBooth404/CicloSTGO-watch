@@ -7,20 +7,32 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.wear.ambient.AmbientLifecycleObserver
-import androidx.wear.compose.navigation.SwipeDismissableNavHost
-import androidx.wear.compose.navigation.composable
-import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.wear.compose.material.HorizontalPageIndicator
+import androidx.wear.compose.material.PageIndicatorState
 import com.example.watch.data.WatchRideRepository
+import com.example.watch.ui.screens.AccountAndHistoryScreen
+import com.example.watch.ui.screens.BikeMapScreen
 import com.example.watch.ui.screens.CockpitScreen
 import com.example.watch.ui.screens.QuickAlertsScreen
 import com.example.watch.ui.screens.QuickCheckpointsScreen
 import com.example.watch.ui.theme.CicloWatchTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -56,9 +68,20 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             CicloWatchTheme {
-                val navController = rememberSwipeDismissableNavController()
                 val state by repository.uiState.collectAsState()
+                val bikeways by repository.bikeways.collectAsState()
+                val nearestBikeway by repository.nearestBikeway.collectAsState()
                 val isAmbient by isAmbientState
+                val pagerState = rememberPagerState(pageCount = { 5 })
+                val scope = rememberCoroutineScope()
+
+                val pageIndicatorState = remember(pagerState.currentPage, pagerState.currentPageOffsetFraction) {
+                    object : PageIndicatorState {
+                        override val pageOffset: Float get() = pagerState.currentPageOffsetFraction
+                        override val selectedPage: Int get() = pagerState.currentPage
+                        override val pageCount: Int get() = 5
+                    }
+                }
 
                 LaunchedEffect(state.statusBanner) {
                     if (!state.statusBanner.isNullOrBlank()) {
@@ -69,39 +92,58 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(intent?.getStringExtra(EXTRA_TILE_ACTION)) {
                     if (intent?.getStringExtra(EXTRA_TILE_ACTION) == ACTION_OPEN_ALERTS) {
-                        navController.navigate(ROUTE_ALERTS)
+                        pagerState.scrollToPage(PAGE_ALERTS)
                     }
                 }
 
-                SwipeDismissableNavHost(
-                    navController = navController,
-                    startDestination = ROUTE_COCKPIT
-                ) {
-                    composable(ROUTE_COCKPIT) {
-                        CockpitScreen(
-                            state = state,
-                            isAmbient = isAmbient,
-                            onStartRide = { repository.startRide() },
-                            onTogglePause = { repository.togglePause() },
-                            onStopRide = { repository.stopRide() },
-                            onOpenAlerts = { navController.navigate(ROUTE_ALERTS) },
-                            onOpenCheckpoints = { navController.navigate(ROUTE_CHECKPOINTS) }
-                        )
+                Box(modifier = Modifier.fillMaxSize()) {
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.fillMaxSize()
+                    ) { page ->
+                        when (page) {
+                            PAGE_COCKPIT -> CockpitScreen(
+                                state = state,
+                                isAmbient = isAmbient,
+                                onStartRide = { repository.startRide() },
+                                onTogglePause = { repository.togglePause() },
+                                onStopRide = { repository.stopRide() },
+                                onCycleMode = { repository.cycleRideMode() },
+                                onOpenMap = { scope.launch { pagerState.animateScrollToPage(PAGE_MAP) } },
+                                onOpenAlerts = { scope.launch { pagerState.animateScrollToPage(PAGE_ALERTS) } },
+                                onOpenCheckpoints = { scope.launch { pagerState.animateScrollToPage(PAGE_CHECKPOINTS) } }
+                            )
+                            PAGE_MAP -> BikeMapScreen(
+                                state = state,
+                                bikeways = bikeways,
+                                nearestBikeway = nearestBikeway,
+                                onRefreshGps = { repository.refreshPassiveLocation() }
+                            )
+                            PAGE_ALERTS -> QuickAlertsScreen(
+                                onReportAlert = { alertType ->
+                                    repository.reportAlert(alertType)
+                                    scope.launch { pagerState.animateScrollToPage(PAGE_COCKPIT) }
+                                }
+                            )
+                            PAGE_CHECKPOINTS -> QuickCheckpointsScreen(
+                                onMarkCheckpoint = { category ->
+                                    repository.markCheckpoint(category)
+                                    scope.launch { pagerState.animateScrollToPage(PAGE_COCKPIT) }
+                                }
+                            )
+                            PAGE_ACCOUNT -> AccountAndHistoryScreen(
+                                state = state,
+                                onSyncPhone = { repository.refreshConnectionAndState() }
+                            )
+                        }
                     }
-                    composable(ROUTE_ALERTS) {
-                        QuickAlertsScreen(
-                            onReportAlert = { alertType ->
-                                repository.reportAlert(alertType)
-                                navController.popBackStack()
-                            }
-                        )
-                    }
-                    composable(ROUTE_CHECKPOINTS) {
-                        QuickCheckpointsScreen(
-                            onMarkCheckpoint = { category ->
-                                repository.markCheckpoint(category)
-                                navController.popBackStack()
-                            }
+
+                    if (!isAmbient) {
+                        HorizontalPageIndicator(
+                            pageIndicatorState = pageIndicatorState,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 4.dp)
                         )
                     }
                 }
@@ -144,9 +186,11 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        const val ROUTE_COCKPIT = "cockpit"
-        const val ROUTE_ALERTS = "alerts"
-        const val ROUTE_CHECKPOINTS = "checkpoints"
+        const val PAGE_COCKPIT = 0
+        const val PAGE_MAP = 1
+        const val PAGE_ALERTS = 2
+        const val PAGE_CHECKPOINTS = 3
+        const val PAGE_ACCOUNT = 4
 
         const val EXTRA_TILE_ACTION = "extra_tile_action"
         const val ACTION_START_RIDE = "start_ride"

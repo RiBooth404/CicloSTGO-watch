@@ -2,6 +2,7 @@ package com.example.watch.service
 
 import android.location.Location
 import android.os.SystemClock
+import com.example.watch.model.LatLngPoint
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +23,11 @@ data class StandaloneRideState(
     val maxSpeedKmh: Double = 0.0,
     val currentAltitudeM: Double = 570.0,
     val elevationGainM: Double = 0.0,
-    val checkpointsMarked: Int = 0
+    val checkpointsMarked: Int = 0,
+    val currentLat: Double = -33.4372,
+    val currentLng: Double = -70.6344,
+    val hasGpsFix: Boolean = false,
+    val trackPoints: List<LatLngPoint> = emptyList()
 )
 
 /**
@@ -45,16 +50,25 @@ object WatchRideSession {
     @Volatile private var lastAlt: Double? = null
     @Volatile private var lastSampleMs: Long = 0L
 
-    fun start() {
+    fun start(seedLat: Double? = null, seedLng: Double? = null, seedAlt: Double = 570.0) {
         val now = SystemClock.elapsedRealtime()
         startElapsedMs = now
         accumulatedPausedMs = 0L
         pauseStartedElapsedMs = 0L
-        lastLat = null
-        lastLng = null
-        lastAlt = null
-        lastSampleMs = 0L
-        _state.value = StandaloneRideState(recording = true, paused = false)
+        lastLat = seedLat
+        lastLng = seedLng
+        lastAlt = seedAlt
+        lastSampleMs = if (seedLat != null) now else 0L
+        val seedPoints = if (seedLat != null && seedLng != null) listOf(LatLngPoint(seedLat, seedLng)) else emptyList()
+        _state.value = StandaloneRideState(
+            recording = true,
+            paused = false,
+            currentAltitudeM = seedAlt,
+            currentLat = seedLat ?: -33.4372,
+            currentLng = seedLng ?: -70.6344,
+            hasGpsFix = seedLat != null,
+            trackPoints = seedPoints
+        )
     }
 
     fun togglePause() {
@@ -124,7 +138,16 @@ object WatchRideSession {
             lastLng = location.longitude
             lastAlt = alt
             lastSampleMs = now
-            _state.update { it.copy(elapsedSeconds = elapsedSec, currentAltitudeM = alt) }
+            _state.update {
+                it.copy(
+                    elapsedSeconds = elapsedSec,
+                    currentAltitudeM = alt,
+                    currentLat = location.latitude,
+                    currentLng = location.longitude,
+                    hasGpsFix = true,
+                    trackPoints = listOf(LatLngPoint(location.latitude, location.longitude))
+                )
+            }
             return
         }
 
@@ -141,13 +164,15 @@ object WatchRideSession {
                 st.copy(
                     elapsedSeconds = elapsedSec,
                     currentSpeedKmh = speedKmh,
-                    avgSpeedKmh = computeAvgSpeed(st.distanceMeters, elapsedSec)
+                    avgSpeedKmh = computeAvgSpeed(st.distanceMeters, elapsedSec),
+                    currentLat = location.latitude,
+                    currentLng = location.longitude,
+                    hasGpsFix = true
                 )
             }
             return
         }
 
-        // Guard against GPS teleport spikes
         if (dtSec < 15.0 && (segDist / dtSec) * 3.6 > 85.0 && segDist > 40.0) return
 
         val prevAlt = lastAlt ?: alt
@@ -161,6 +186,9 @@ object WatchRideSession {
 
         _state.update { st ->
             val newDist = st.distanceMeters + segDist
+            val newTrack = (st.trackPoints + LatLngPoint(location.latitude, location.longitude)).let { pts ->
+                if (pts.size > 400) pts.filterIndexed { idx, _ -> idx == 0 || idx == pts.lastIndex || idx % 2 == 0 } else pts
+            }
             st.copy(
                 elapsedSeconds = elapsedSec,
                 distanceMeters = newDist,
@@ -168,7 +196,11 @@ object WatchRideSession {
                 avgSpeedKmh = computeAvgSpeed(newDist, elapsedSec),
                 maxSpeedKmh = maxOf(st.maxSpeedKmh, speedKmh),
                 currentAltitudeM = alt,
-                elevationGainM = st.elevationGainM + gain
+                elevationGainM = st.elevationGainM + gain,
+                currentLat = location.latitude,
+                currentLng = location.longitude,
+                hasGpsFix = true,
+                trackPoints = newTrack
             )
         }
     }

@@ -12,15 +12,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DirectionsBike
-import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.automirrored.rounded.DirectionsBike
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -66,6 +66,8 @@ fun CockpitScreen(
     onStartRide: () -> Unit,
     onTogglePause: () -> Unit,
     onStopRide: () -> Unit,
+    onCycleMode: () -> Unit,
+    onOpenMap: () -> Unit,
     onOpenAlerts: () -> Unit,
     onOpenCheckpoints: () -> Unit
 ) {
@@ -93,18 +95,21 @@ fun CockpitScreen(
                     IdleHeader(state = state)
                 }
                 item {
+                    IdleNumbersCard(state = state)
+                }
+                item {
                     Button(
                         onClick = onStartRide,
                         modifier = Modifier
-                            .fillMaxWidth(0.86f)
-                            .height(48.dp),
+                            .fillMaxWidth(0.88f)
+                            .height(46.dp),
                         colors = ButtonDefaults.buttonColors(
                             backgroundColor = CicloviaMint,
                             contentColor = OnCicloviaMint
                         )
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.DirectionsBike, contentDescription = null)
+                            Icon(Icons.AutoMirrored.Rounded.DirectionsBike, contentDescription = null)
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = "Iniciar Rodada",
@@ -113,6 +118,44 @@ fun CockpitScreen(
                             )
                         }
                     }
+                }
+                item {
+                    Chip(
+                        onClick = onCycleMode,
+                        modifier = Modifier.fillMaxWidth(0.88f),
+                        label = {
+                            Text(
+                                text = "Modo: ${state.preferredMode.labelEs}",
+                                fontSize = 11.sp,
+                                color = MistPrimary
+                            )
+                        },
+                        icon = {
+                            Icon(
+                                Icons.Rounded.SwapHoriz,
+                                contentDescription = null,
+                                tint = CordilleraSky,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        colors = ChipDefaults.chipColors(backgroundColor = MatteCard)
+                    )
+                }
+                item {
+                    Chip(
+                        onClick = onOpenMap,
+                        modifier = Modifier.fillMaxWidth(0.88f),
+                        label = { Text("Ver Mapa Ciclovías", fontSize = 11.sp, color = CicloviaMint) },
+                        icon = {
+                            Icon(
+                                Icons.Rounded.Map,
+                                contentDescription = null,
+                                tint = CicloviaMint,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        colors = ChipDefaults.chipColors(backgroundColor = MatteCard)
+                    )
                 }
                 item {
                     QuickNavRow(
@@ -153,6 +196,22 @@ fun CockpitScreen(
                         paused = state.paused,
                         onTogglePause = onTogglePause,
                         onStopRide = onStopRide
+                    )
+                }
+                item {
+                    Chip(
+                        onClick = onOpenMap,
+                        modifier = Modifier.fillMaxWidth(0.88f),
+                        label = { Text("Ver Mapa en vivo", fontSize = 11.sp, color = CicloviaMint) },
+                        icon = {
+                            Icon(
+                                Icons.Rounded.Map,
+                                contentDescription = null,
+                                tint = CicloviaMint,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        colors = ChipDefaults.chipColors(backgroundColor = MatteCard)
                     )
                 }
                 item {
@@ -237,17 +296,61 @@ private fun IdleHeader(state: WatchRideState) {
             fontWeight = FontWeight.Bold
         )
         Spacer(Modifier.height(2.dp))
+        val acctText = when {
+            state.isSignedIn && state.userName.isNotBlank() -> "● ${state.userName}"
+            state.phoneConnected -> "● Teléfono conectado"
+            else -> "○ Reloj autónomo"
+        }
         Text(
-            text = if (state.phoneConnected) "● Teléfono conectado" else "○ Modo reloj GPS",
-            color = if (state.phoneConnected) CordilleraSky else MistSecondary,
-            fontSize = 11.sp
+            text = acctText,
+            color = if (state.isSignedIn || state.phoneConnected) CordilleraSky else MistSecondary,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = String.format(Locale.US, "%.1f km · %d rodadas", state.totalDistanceKm, state.totalRides),
-            color = MistPrimary,
-            fontSize = 12.sp
-        )
+    }
+}
+
+@Composable
+private fun IdleNumbersCard(state: WatchRideState) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth(0.9f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MatteCard)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            MetricCell(
+                label = "TOTAL",
+                value = String.format(Locale.US, "%.1f km", state.totalDistanceKm),
+                accent = CicloviaMint
+            )
+            MetricCell(
+                label = "RODADAS",
+                value = "${state.totalRides}",
+                accent = AndeanCoral
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            MetricCell(
+                label = "ALTURA",
+                value = "${state.currentAltitudeM.toInt()} m",
+                accent = CordilleraSky
+            )
+            MetricCell(
+                label = "GPS",
+                value = if (state.hasGpsFix) "Listo" else "Buscando",
+                accent = if (state.hasGpsFix) CicloviaMint else AlertAmber
+            )
+        }
     }
 }
 
@@ -330,6 +433,21 @@ private fun MetricsGrid(state: WatchRideState) {
                 label = "KCAL",
                 value = if (state.caloriesKcal > 0.0) "${state.caloriesKcal.toInt()} kcal" else "--",
                 accent = AndeanCoral
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            MetricCell(
+                label = "PROM",
+                value = String.format(Locale.US, "%.1f km/h", state.avgSpeedKmh),
+                accent = MistPrimary
+            )
+            MetricCell(
+                label = "MAX",
+                value = String.format(Locale.US, "%.1f km/h", state.maxSpeedKmh),
+                accent = AlertAmber
             )
         }
     }

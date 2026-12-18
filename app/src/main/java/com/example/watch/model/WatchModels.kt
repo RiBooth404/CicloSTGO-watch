@@ -6,6 +6,42 @@ enum class WatchRideSource {
     WATCH_STANDALONE
 }
 
+enum class WatchRideMode(val labelEs: String) {
+    AUTO("Auto"),
+    WATCH_ONLY("Solo Reloj"),
+    PHONE_SYNC("Teléfono")
+}
+
+data class LatLngPoint(
+    val lat: Double,
+    val lng: Double
+)
+
+enum class BikewayKind {
+    DEDICATED,
+    SHARED,
+    PARK
+}
+
+data class WatchBikeway(
+    val name: String,
+    val kind: BikewayKind,
+    val points: List<LatLngPoint>,
+    val minLat: Double,
+    val maxLat: Double,
+    val minLng: Double,
+    val maxLng: Double
+)
+
+data class WatchSavedRide(
+    val timestampMs: Long,
+    val distanceKm: Double,
+    val durationSeconds: Long,
+    val avgSpeedKmh: Double,
+    val maxSpeedKmh: Double,
+    val caloriesKcal: Double
+)
+
 enum class WatchAlertType(val labelEs: String, val shortEs: String) {
     OBSTRUCTION("Ciclovía bloqueada", "Bloqueo"),
     POTHOLE("Bache o grieta", "Bache"),
@@ -25,6 +61,7 @@ enum class WatchCheckpointCategory(val labelEs: String) {
 
 data class WatchRideState(
     val source: WatchRideSource = WatchRideSource.IDLE,
+    val preferredMode: WatchRideMode = WatchRideMode.AUTO,
     val phoneConnected: Boolean = false,
     val recording: Boolean = false,
     val paused: Boolean = false,
@@ -38,11 +75,21 @@ data class WatchRideState(
     val checkpointsMarked: Int = 0,
     val heartRateBpm: Int = 0,
     val caloriesKcal: Double = 0.0,
+    val currentLat: Double = -33.4372,
+    val currentLng: Double = -70.6344,
+    val hasGpsFix: Boolean = false,
+    val trackPoints: List<LatLngPoint> = emptyList(),
     val destinationName: String = "",
     val nextInstruction: String = "",
     val remainingDistanceMeters: Double = 0.0,
     val totalDistanceKm: Double = 0.0,
     val totalRides: Long = 0L,
+    val isSignedIn: Boolean = false,
+    val userName: String = "",
+    val userEmail: String = "",
+    val bikeType: String = "",
+    val friendCode: String = "",
+    val recentRides: List<WatchSavedRide> = emptyList(),
     val statusBanner: String? = null
 )
 
