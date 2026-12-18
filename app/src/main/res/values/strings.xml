@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CicloSTGO</string>
+    <string name="tile_label">CicloSTGO Rodada</string>
+    <string name="tile_description">Inicia una rodada o reporta una alerta de ciclovía al instante.</string>
+    <string name="complication_label">CicloSTGO Km</string>
+</resources>

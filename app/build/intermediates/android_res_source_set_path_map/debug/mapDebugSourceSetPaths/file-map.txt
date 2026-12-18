@@ -1,0 +1,7 @@
+com.example.watch.app-pngs-0 /home/antigravity/RiBooth404/CicloSTGO-watch/app/build/generated/res/pngs/debug
+com.example.watch.app-updated_navigation_xml-1 /home/antigravity/RiBooth404/CicloSTGO-watch/app/build/generated/updated_navigation_xml/debug
+com.example.watch.app-packageDebugResources-2 /home/antigravity/RiBooth404/CicloSTGO-watch/app/build/intermediates/incremental/debug/packageDebugResources/merged.dir
+com.example.watch.app-packageDebugResources-3 /home/antigravity/RiBooth404/CicloSTGO-watch/app/build/intermediates/incremental/debug/packageDebugResources/stripped.dir
+com.example.watch.app-debug-4 /home/antigravity/RiBooth404/CicloSTGO-watch/app/build/intermediates/merged_res/debug/mergeDebugResources
+com.example.watch.app-debug-5 /home/antigravity/RiBooth404/CicloSTGO-watch/app/src/debug/res
+com.example.watch.app-main-6 /home/antigravity/RiBooth404/CicloSTGO-watch/app/src/main/res

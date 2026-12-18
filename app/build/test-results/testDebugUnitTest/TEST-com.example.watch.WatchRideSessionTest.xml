@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.watch.WatchRideSessionTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-18T14:16:41.750Z" hostname="devbox" time="17.118">
+  <properties/>
+  <testcase name="haversine_calculatesApproximateSantiagoDistance" classname="com.example.watch.WatchRideSessionTest" time="9.063"/>
+  <testcase name="start_pause_and_stop_resetsSessionCleanly" classname="com.example.watch.WatchRideSessionTest" time="0.067"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
